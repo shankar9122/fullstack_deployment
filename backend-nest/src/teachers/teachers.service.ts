@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { Class } from '../classes/schemas/class.schema';
 import { escapeRegex } from '../common/utils/escape-regex';
 import { buildPagination, resolvePagination, type Paginated } from '../common/utils/pagination';
 import { withoutUndefined } from '../common/utils/without-undefined';
@@ -9,10 +10,15 @@ import { ListTeachersQueryDto } from './dto/list-teachers-query.dto';
 import { UpdateTeacherDto } from './dto/update-teacher.dto';
 import { Teacher, TeacherDocument } from './schemas/teacher.schema';
 
+
 @Injectable()
 export class TeachersService {
   // @InjectModel gives us the Mongoose model that forFeature() registered in TeachersModule
-  constructor(@InjectModel(Teacher.name) private readonly teacherModel: Model<Teacher>) {}
+constructor(
+  @InjectModel(Teacher.name) private readonly teacherModel: Model<Teacher>,
+  // Registered in TeachersModule only to ask "does this teacher teach a class?". No module cycle
+  @InjectModel(Class.name) private readonly classModel: Model<Class>,
+) {}
 
   async create(dto: CreateTeacherDto): Promise<TeacherDocument> {
     return this.teacherModel.create({ ...dto });
@@ -58,11 +64,22 @@ export class TeachersService {
     return teacher;
   }
 
-  async remove(id: string): Promise<TeacherDocument> {
-    // TODO (6.4): refuse to delete a teacher who is the class teacher of any class
-    const teacher = await this.teacherModel.findByIdAndDelete(id);
-    if (!teacher) throw new NotFoundException('Teacher not found');
+async assertExists(id: string): Promise<void> {
+  const exists = await this.teacherModel.exists({ _id: id });
+  if (!exists) throw new NotFoundException('Teacher not found');
+}
 
-    return teacher;
+async remove(id: string): Promise<TeacherDocument> {
+  const classes = await this.classModel.find({ classTeacher: id }, 'name section academicYear');
+
+  if (classes.length > 0) {
+    const labels = classes.map((c) => `${c.name}-${c.section}`).join(', ');
+    throw new ConflictException(`Cannot delete teacher: class teacher of ${labels}`);
   }
+
+  const teacher = await this.teacherModel.findByIdAndDelete(id);
+  if (!teacher) throw new NotFoundException('Teacher not found');
+
+  return teacher;
+}
 }

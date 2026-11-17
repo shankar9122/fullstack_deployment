@@ -6,6 +6,8 @@ import { HealthModule } from './health/health.module';
 
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ClassesModule } from './classes/classes.module';
+import { StudentsModule } from './students/students.module';
 import { TeachersModule } from './teachers/teachers.module';
 
 
@@ -24,7 +26,9 @@ import { TeachersModule } from './teachers/teachers.module';
     }),
 
     HealthModule,
-    TeachersModule
+    TeachersModule,
+    ClassesModule,
+    StudentsModule
   ],
   providers: [
     // Registers the guard for every route in the app

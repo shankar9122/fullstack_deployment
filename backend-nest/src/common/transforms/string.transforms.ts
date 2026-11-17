@@ -12,3 +12,6 @@ export const trimAndLowercase = ({ value }: TransformFnParams): unknown =>
 // An empty optional input means "no value", so it becomes null
 export const trimOrNull = ({ value }: TransformFnParams): unknown =>
   typeof value === 'string' ? value.trim() || null : value;
+
+export const trimAndUppercase = ({ value }: TransformFnParams): unknown =>
+  typeof value === 'string' ? value.trim().toUpperCase() : value;
